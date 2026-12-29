@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, getCompletedSets, rearrangeWild, placeBuilding, placeProperty, discardCard, playAction, forcedDeal, resolvePendingAction } from '../engine';
+import { createGame, getCompletedSets, rearrangeWild, placeBuilding, placeProperty, discardCard, playAction, forcedDeal, startForcedDeal, resolvePendingAction } from '../engine';
 import { createDeck } from '../deck';
 
 const card = (kind: string, effect?: string) => createDeck(() => 0.3).find(c => c.kind === kind && (!effect || c.effect === effect))!;
@@ -105,5 +105,32 @@ describe('property and action rules', () => {
     ];
     actor.hand = [{ ...card('wild'), instanceId: 'wild-third', suits: ['Brown', 'Light Blue'] as const } as any];
     expect(() => placeProperty(game, actor.id, 'wild-third', 'Brown')).toThrow(/already full/i);
+  });
+
+  it('resolves Forced Deal only after the opponent accepts it', () => {
+    const game = createGame(['A', 'B']);
+    const actor = game.players[0], target = game.players[1];
+    game.hasDrawn = true;
+    actor.hand = [{ ...card('action', 'forced-deal'), instanceId: 'forced-card' }];
+    actor.properties = [{ ...card('property'), instanceId: 'own-property', suits: ['Brown'], assignedSuit: 'Brown' }];
+    target.properties = [{ ...card('property'), instanceId: 'their-property', suits: ['Pink'], assignedSuit: 'Pink' }];
+    const pending = startForcedDeal(game, actor.id, 'forced-card', 'own-property', target.id, 'their-property');
+    expect(pending.pending?.type).toBe('swap');
+    const next = resolvePendingAction(pending, target.id);
+    expect(next.players[0].properties.some(c => c.instanceId === 'their-property')).toBe(true);
+    expect(next.players[1].properties.some(c => c.instanceId === 'own-property')).toBe(true);
+  });
+
+  it('moves a House to the Bank when moving a wild property breaks its set', () => {
+    const game = createGame(['A', 'B']);
+    const owner = game.players[0];
+    owner.properties = [
+      { ...card('property'), instanceId: 'brown-property', suits: ['Brown'], assignedSuit: 'Brown' },
+      { ...card('wild'), instanceId: 'brown-wild', suits: ['Brown', 'Light Blue'], assignedSuit: 'Brown' },
+      { ...card('building', 'house'), instanceId: 'brown-house', assignedSuit: 'Brown' },
+    ];
+    const next = rearrangeWild(game, owner.id, 'brown-wild', 'Light Blue');
+    expect(next.players[0].properties.some(c => c.instanceId === 'brown-house')).toBe(false);
+    expect(next.players[0].bank.some(c => c.instanceId === 'brown-house')).toBe(true);
   });
 });
