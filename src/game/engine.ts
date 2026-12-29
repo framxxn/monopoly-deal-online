@@ -50,6 +50,13 @@ function setForCard(card: Card): Suit | undefined {
 function cardsInSet(p: Player, suit: Suit) {
   return p.properties.filter(c => (c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit);
 }
+function isEveryColorWild(card: Card) {
+  return card.kind === 'wild' && (card.suits?.length ?? 0) >= 10;
+}
+function isCompleteSet(p: Player, suit: Suit) {
+  const cards = cardsInSet(p, suit);
+  return cards.length >= SET_SIZE[suit] && cards.some(card => !isEveryColorWild(card));
+}
 export function createGame(names: string[], random: () => number = Math.random): GameState {
   if (names.length < 2 || names.length > 5) throw new Error('A game needs 2–5 players.');
   const deck = createDeck(random);
@@ -104,8 +111,9 @@ export function rearrangeWild(state: GameState, playerId: string, cardId: string
     throw new Error(`The ${suit} set is already full.`);
   }
   const oldSuit = card.assignedSuit;
+  const oldWasComplete = oldSuit ? isCompleteSet(current(s), oldSuit) : false;
   card.assignedSuit = suit;
-  if (oldSuit && oldSuit !== suit && cardsInSet(current(s), oldSuit).length < SET_SIZE[oldSuit]) {
+  if (oldSuit && oldSuit !== suit && oldWasComplete && !isCompleteSet(current(s), oldSuit)) {
     const improvements = current(s).properties.filter(c => c.kind === 'building' && c.assignedSuit === oldSuit);
     current(s).properties = current(s).properties.filter(c => !improvements.includes(c));
     current(s).bank.push(...improvements);
@@ -151,8 +159,8 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
     if (!chosen || !['property', 'wild'].includes(chosen.kind)) throw new Error('Target property not found.');
     const suit = setForCard(chosen);
     if (effect === 'deal-breaker') {
-      if (!suit || cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
-    } else if (suit && cardsInSet(target, suit).length >= SET_SIZE[suit]) {
+      if (!suit || !isCompleteSet(target, suit)) throw new Error('Deal Breaker requires a complete property set.');
+    } else if (suit && isCompleteSet(target, suit)) {
       throw new Error('Sly Deal cannot take a card from a complete set.');
     }
     consumePlay(s);
@@ -181,7 +189,7 @@ export function startForcedDeal(state: GameState, actorId: string, cardId: strin
   }
   for (const [owner, propertyCard] of [[actor, own], [target, theirs]] as [Player, Card][]) {
     const suit = setForCard(propertyCard);
-    if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) {
+    if (suit && isCompleteSet(owner, suit)) {
       throw new Error('Forced Deal cannot take a card from a complete set.');
     }
   }
@@ -208,7 +216,7 @@ export function resolvePendingAction(state: GameState, responderId: string): Gam
     if (!own || !theirs) throw new Error('A selected property is no longer available.');
     for (const [owner, propertyCard] of [[actor, own], [target, theirs]] as [Player, Card][]) {
       const suit = setForCard(propertyCard);
-      if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) throw new Error('Forced Deal cannot take a card from a complete set.');
+      if (suit && isCompleteSet(owner, suit)) throw new Error('Forced Deal cannot take a card from a complete set.');
     }
     actor.properties = actor.properties.filter(c => c.instanceId !== own.instanceId);
     target.properties = target.properties.filter(c => c.instanceId !== theirs.instanceId);
@@ -219,11 +227,11 @@ export function resolvePendingAction(state: GameState, responderId: string): Gam
     const suit = setForCard(chosen);
     if (!suit) throw new Error('The target wild property has no assigned colour.');
     if (pending.type === 'steal') {
-      if (cardsInSet(target, suit).length >= SET_SIZE[suit]) throw new Error('Sly Deal cannot take a card from a complete set.');
+      if (isCompleteSet(target, suit)) throw new Error('Sly Deal cannot take a card from a complete set.');
       target.properties = target.properties.filter(c => c.instanceId !== chosen.instanceId);
       actor.properties.push(chosen);
     } else {
-      if (cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
+      if (!isCompleteSet(target, suit)) throw new Error('Deal Breaker requires a complete property set.');
       const stolen = target.properties.filter(c =>
         ((c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit)
         || (c.kind === 'building' && c.assignedSuit === suit),
@@ -281,7 +289,7 @@ export function payFromBank(state: GameState, payerId: string, recipientId: stri
   return s;
 }
 export function getCompletedSets(p: Player): Suit[] {
-  return (Object.keys(SET_SIZE) as Suit[]).filter(suit => cardsInSet(p, suit).length >= SET_SIZE[suit]);
+  return (Object.keys(SET_SIZE) as Suit[]).filter(suit => isCompleteSet(p, suit));
 }
 export function winner(state: GameState): Player | undefined {
   return state.players.find(p => new Set(getCompletedSets(p)).size >= 3);
