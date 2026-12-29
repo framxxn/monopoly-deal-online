@@ -145,7 +145,7 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
   const payer = getPlayer(s, payerId);
   if (payerId === recipient.id) throw new Error('A player cannot pay themselves.');
   if (new Set(cardIds).size !== cardIds.length) throw new Error('A card can only be selected once.');
-  const available = [...payer.bank, ...payer.properties];
+  const available = [...payer.bank, ...payer.properties].filter(card => card.value > 0);
   const chosen = cardIds.map(id => available.find(c => c.instanceId === id));
   if (chosen.some(c => !c)) throw new Error('Payments can only use cards in your Bank or property collection, never your hand.');
   const cards = chosen as Card[];
