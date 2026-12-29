@@ -26,7 +26,7 @@ export default function App() {
   const [targetId, setTargetId] = useState('');
   const [targetPropertyId, setTargetPropertyId] = useState('');
   const [ownPropertyId, setOwnPropertyId] = useState('');
-  const [doubleRentId, setDoubleRentId] = useState('');
+  const [doubleRentIds, setDoubleRentIds] = useState<string[]>([]);
   const [paymentSelection, setPaymentSelection] = useState<string[]>([]);
   const comp = useMemo(deckComposition, []);
   const me = game?.players[game.currentPlayer];
@@ -60,7 +60,7 @@ export default function App() {
       setNotice('Move accepted.');
       setSelected(null);
       setPaymentSelection([]);
-      setDoubleRentId('');
+      setDoubleRentIds([]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Move rejected.');
     }
@@ -215,8 +215,8 @@ export default function App() {
               </div>
               <div className="hand">
                 {me?.hand.map(c => (
-                  <button key={c.instanceId} disabled={!!game.pending || game.phase !== 'playing'} onClick={() => setSelected(selected === c.instanceId ? null : c.instanceId)} className={`playing-card ${c.kind} ${selected === c.instanceId ? 'chosen' : ''}`}>
-                    <small>{c.kind.toUpperCase()}</small><strong>{c.name}</strong>
+                  <button key={c.instanceId} disabled={!!game.pending || game.phase !== 'playing'} onClick={() => setSelected(selected === c.instanceId ? null : c.instanceId)} className={`playing-card ${c.kind} ${c.kind === 'property' ? `card-${c.suits?.[0]?.toLowerCase().replaceAll(' ', '-')}` : ''} ${selected === c.instanceId ? 'chosen' : ''}`}>
+                    <small>{c.kind === 'property' ? c.suits?.[0] ?? 'PROPERTY' : c.kind.toUpperCase()}</small><strong>{c.name}</strong>
                     <span>{c.value ? `${c.value}M` : c.suits?.join(' / ') || 'ACTION'}</span><i>{c.text}</i>
                   </button>
                 ))}
@@ -269,13 +269,24 @@ export default function App() {
                         </select>
                       )}
                       {!!availableDoubles.length && (
-                        <select value={doubleRentId} onChange={e => setDoubleRentId(e.target.value)}>
-                          <option value="">No Double the Rent</option>
-                          {availableDoubles.map(c => <option key={c.instanceId} value={c.instanceId}>{c.name}</option>)}
-                        </select>
+                        <div className="double-rent-options">
+                          {availableDoubles.map(c => (
+                            <label key={c.instanceId}>
+                              <input
+                                type="checkbox"
+                                checked={doubleRentIds.includes(c.instanceId)}
+                                disabled={doubleRentIds.length >= 2 && !doubleRentIds.includes(c.instanceId)}
+                                onChange={e => setDoubleRentIds(current => e.target.checked
+                                  ? [...current, c.instanceId]
+                                  : current.filter(id => id !== c.instanceId))}
+                              />
+                              Double the Rent
+                            </label>
+                          ))}
+                        </div>
                       )}
-                      <span>Rent: {calculateRent(game, me!.id, effectiveRentSuit) * (doubleRentId ? 2 : 1)}M per payer</span>
-                      <button className="primary small" onClick={() => act(() => startRent(game, me!.id, selected, effectiveRentSuit, needsSingleRentTarget ? (target?.id) : undefined, doubleRentId ? [doubleRentId] : []))}>Play Rent</button>
+                      <span>Rent: {calculateRent(game, me!.id, effectiveRentSuit) * (2 ** doubleRentIds.length)}M per payer</span>
+                      <button className="primary small" onClick={() => act(() => startRent(game, me!.id, selected, effectiveRentSuit, needsSingleRentTarget ? (target?.id) : undefined, doubleRentIds))}>Play Rent</button>
                     </>
                   )}
 
