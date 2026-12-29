@@ -173,6 +173,8 @@ export class GameRoom extends DurableObject<Env> {
     if (!room) throw new Error('This game room does not exist.');
     const game = room.game ? {
       ...room.game,
+      deck: [],
+      deckCount: room.game.deck.length,
       players: room.game.players.map(p => ({
         ...p,
         hand: p.id === playerId ? p.hand : [],
