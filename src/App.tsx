@@ -363,7 +363,7 @@ export default function App() {
                   <button className="primary small" onClick={() => act(() => payPending(game, pendingPayer.id, paymentSelection), {action:'pay',cardIds:paymentSelection})}>Confirm payment</button>
                 </div>
               </section>
-            )}
+            ) : null}
 
             <div className="handarea">
               <div className="handtitle">
