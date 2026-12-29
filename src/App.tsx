@@ -265,8 +265,8 @@ export default function App() {
 
           <section className="table">
             <div className="opponents">
-              {game.players.map((p, i) => (
-                <article className={`player ${p.id === me?.id ? 'self-player' : 'opponent-player'} ${i === game.currentPlayer ? 'active' : ''}`} key={p.id}>
+              {[...game.players].sort((a, b) => Number(a.id === me?.id) - Number(b.id === me?.id)).map((p) => (
+                <article className={`player ${p.id === me?.id ? 'self-player' : 'opponent-player'} ${p.id === game.players[game.currentPlayer]?.id ? 'active' : ''}`} key={p.id}>
                   <div className="playerhead">
                     <div className="avatar">{p.name.slice(0, 1).toUpperCase()}</div>
                     <div><b>{p.name}</b><small>{i === game.currentPlayer ? 'ACTIVE PLAYER' : 'OPPONENT'}</small></div>
