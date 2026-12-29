@@ -266,7 +266,7 @@ export function discardCard(state: GameState, playerId: string, cardId: string):
   const s = clone(state); assertTurn(s, playerId); assertDrawn(s);
   const p = current(s);
   if (p.hand.length <= 7) throw new Error('You only discard at the end of a turn when you have more than seven cards.');
-  const card = take(p.hand, cardId); s.discard.push(card); s.log.push(`${p.name} discarded ${card.name}.`);
+  const card = take(p.hand, cardId); s.deck.unshift(card); s.log.push(`${p.name} placed ${card.name} at the bottom of the draw pile.`);
   return s;
 }
 export function payFromBank(state: GameState, payerId: string, recipientId: string, amount: number, cardIds: string[]): GameState {
