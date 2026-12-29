@@ -16,6 +16,13 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run build
+      - name: Prepare static assets for Cloudflare
+        run: |
+          ASSET_DIR=.cloudflare/output/v1/workers/default/assets/assets
+          for file in "$ASSET_DIR"/*.js "$ASSET_DIR"/*.css; do
+            [ -f "$file" ] || continue
+            gzip -9 -c "$file" | base64 -w0 > "$file.b64"
+          done
       - run: npm test
 
       - uses: actions/upload-artifact@v4
@@ -33,6 +40,7 @@ jobs:
           mkdir -p deploy
           cp -R .cloudflare/output/v1/workers/default/. deploy/
           rm -f deploy/bundle/*.map
+          rm -f deploy/assets/assets/*.js deploy/assets/assets/*.css
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add deploy/
