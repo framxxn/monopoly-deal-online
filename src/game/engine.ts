@@ -1,41 +1,205 @@
 import { createDeck } from './deck';
 import type { Card, GameState, Player, Suit } from './types';
 
-const SET_SIZE:Record<Suit,number>={Brown:2,'Light Blue':3,Pink:3,Orange:3,Red:3,Yellow:3,Green:3,'Dark Blue':2,Railroad:4,Utility:2};
-const uid=()=>Math.random().toString(36).slice(2,10);
-export function createGame(names:string[], random:()=>number=Math.random):GameState{
- if(names.length<2||names.length>5) throw new Error('A game needs 2–5 players.');
- const deck=createDeck(random); const players:Player[]=names.map((name)=>({id:uid(),name:name.trim()||'Player',hand:[],bank:[],properties:[],connected:true}));
- players.forEach(p=>p.hand.push(...deck.splice(0,5)));
- return {id:uid(),players,deck,discard:[],currentPlayer:0,turn:1,playsThisTurn:0,hasDrawn:false,phase:'playing',log:['Game started. Each player received five cards.']};
+export const SET_SIZE: Record<Suit, number> = {
+  Brown: 2, 'Light Blue': 3, Pink: 3, Orange: 3, Red: 3,
+  Yellow: 3, Green: 3, 'Dark Blue': 2, Railroad: 4, Utility: 2,
+};
+const uid = () => Math.random().toString(36).slice(2, 10);
+const clone = <T,>(value: T): T => structuredClone(value);
+const current = (s: GameState) => s.players[s.currentPlayer];
+const player = (s: GameState, id: string) => {
+  const found = s.players.find(p => p.id === id);
+  if (!found) throw new Error('Player not found.');
+  return found;
+};
+const assertTurn = (s: GameState, id: string) => {
+  if (s.phase !== 'playing') throw new Error('Game is not active.');
+  if (current(s).id !== id) throw new Error('It is not your turn.');
+};
+const assertDrawn = (s: GameState) => { if (!s.hasDrawn) throw new Error('Draw before playing cards.'); };
+const assertPlay = (s: GameState) => { if (s.playsThisTurn >= 3) throw new Error('You have used all three plays this turn.'); };
+const consumePlay = (s: GameState) => { s.playsThisTurn += 1; };
+const take = (hand: Card[], id: string) => {
+  const index = hand.findIndex(c => c.instanceId === id);
+  if (index < 0) throw new Error('Card is not in your hand.');
+  return hand.splice(index, 1)[0];
+};
+const shuffle = <T,>(items: T[]) => {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+};
+function drawInto(s: GameState, p: Player, count: number) {
+  for (let i = 0; i < count; i++) {
+    if (!s.deck.length && s.discard.length) { s.deck = s.discard.splice(0); shuffle(s.deck); }
+    const card = s.deck.pop();
+    if (!card) break;
+    p.hand.push(card);
+  }
 }
-export function draw(state:GameState,playerId:string,count=2):GameState{
- const s=clone(state);assertTurn(s,playerId);if(s.hasDrawn)throw new Error('You have already drawn this turn.');let n=count;
- if(s.players[s.currentPlayer].hand.length===0)n=5;
- for(let i=0;i<n;i++){if(!s.deck.length){if(!s.discard.length)break;s.deck=s.discard.splice(0);shuffle(s.deck);}
- const c=s.deck.pop();if(c)s.players[s.currentPlayer].hand.push(c);}
- s.hasDrawn=true;s.log.push(`${s.players[s.currentPlayer].name} drew ${n} card(s).`);return s;
+function finishIfNeeded(s: GameState) {
+  const w = winner(s);
+  if (w) { s.phase = 'finished'; s.winnerId = w.id; s.log.push(`${w.name} wins with three different complete property sets!`); }
+  return s;
 }
-export function bankCard(state:GameState,playerId:string,cardId:string):GameState{
- const s=clone(state);assertTurn(s,playerId);assertHasDrawn(s);assertPlayAvailable(s);const p=current(s);const c=take(p.hand,cardId);if(c.kind==='wild'&&c.value===0)throw new Error('A multicolour wild property cannot be banked.');if(!['money','action','rent','building','wild'].includes(c.kind))throw new Error('This card cannot be banked.');p.bank.push(c);consumePlay(s);s.log.push(`${p.name} banked ${c.name}.`);return finishIfNeeded(s);
+function setForCard(card: Card): Suit | undefined {
+  return card.assignedSuit ?? (card.kind === 'wild' ? undefined : card.suits?.[0]);
 }
-export function placeProperty(state:GameState,playerId:string,cardId:string,suit?:Suit):GameState{
- const s=clone(state);assertTurn(s,playerId);assertHasDrawn(s);assertPlayAvailable(s);const p=current(s);const c=take(p.hand,cardId);if(!['property','wild'].includes(c.kind))throw new Error('Only property cards can be placed here.');if(c.kind==='wild'&&!suit)throw new Error('Choose a colour for this wild property.');if(suit&&c.suits&&!c.suits.includes(suit))throw new Error('That wild card cannot represent this colour.');if(c.kind==='wild')c.assignedSuit=suit;p.properties.push(c);consumePlay(s);s.log.push(`${p.name} placed ${c.name}${suit?` as ${suit}`:''}.`);return finishIfNeeded(s);
+function cardsInSet(p: Player, suit: Suit) {
+  return p.properties.filter(c => (c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit);
 }
-export function endTurn(state:GameState,playerId:string):GameState{
- const s=clone(state);assertTurn(s,playerId);assertHasDrawn(s);if(s.playsThisTurn>3)throw new Error('Turn play limit exceeded.');const p=current(s);if(p.hand.length>7){throw new Error(`Discard ${p.hand.length-7} card(s) before ending your turn.`);}s.currentPlayer=(s.currentPlayer+1)%s.players.length;s.turn++;s.playsThisTurn=0;s.hasDrawn=false;s.log.push(`${p.name} ended their turn.`);return s;
+export function createGame(names: string[], random: () => number = Math.random): GameState {
+  if (names.length < 2 || names.length > 5) throw new Error('A game needs 2–5 players.');
+  const deck = createDeck(random);
+  const players: Player[] = names.map(name => ({
+    id: uid(), name: name.trim() || 'Player', hand: [], bank: [], properties: [], connected: true,
+  }));
+  players.forEach(p => p.hand.push(...deck.splice(0, 5)));
+  return {
+    id: uid(), players, deck, discard: [], currentPlayer: 0, turn: 1,
+    playsThisTurn: 0, hasDrawn: false, phase: 'playing',
+    log: ['Game started. Each player received five cards.'],
+  };
 }
-export function payFromBank(state:GameState,payerId:string,recipientId:string,amount:number,cardIds:string[]):GameState{
- const s=clone(state);const payer=player(s,payerId),recipient=player(s,recipientId);if(payerId===recipientId)throw new Error('Cannot pay yourself.');const chosen=cardIds.map(id=>payer.bank.find(c=>c.instanceId===id)).filter(Boolean) as Card[];if(new Set(cardIds).size!==cardIds.length||chosen.length!==cardIds.length)throw new Error('Invalid payment selection.');if(chosen.reduce((n,c)=>n+c.value,0)<amount)throw new Error('Selected bank cards do not cover the payment.');for(const c of chosen){payer.bank=payer.bank.filter(x=>x.instanceId!==c.instanceId);recipient.bank.push(c);}s.log.push(`${payer.name} paid ${recipient.name} ${chosen.reduce((n,c)=>n+c.value,0)}M.`);return s;
+export function draw(state: GameState, playerId: string): GameState {
+  const s = clone(state); assertTurn(s, playerId);
+  if (s.hasDrawn) throw new Error('You have already drawn this turn.');
+  const p = current(s); const count = p.hand.length === 0 ? 5 : 2;
+  const before = p.hand.length; drawInto(s, p, count);
+  s.hasDrawn = true; s.log.push(`${p.name} drew ${p.hand.length - before} card(s).`);
+  return s;
 }
-export function getCompletedSets(p:Player){const groups=new Map<Suit,Card[]>();for(const c of p.properties){const suit=c.assignedSuit??(c.kind==='wild'?undefined:c.suits?.[0]);if(suit)groups.set(suit,[...(groups.get(suit)||[]),c]);}return [...groups.entries()].filter(([s,c])=>c.length>=SET_SIZE[s]).map(([s])=>s);}
-export function winner(state:GameState):Player|undefined{return state.players.find(p=>new Set(getCompletedSets(p)).size>=3);}
-function finishIfNeeded(s:GameState){const w=winner(s);if(w){s.phase='finished';s.winnerId=w.id;s.log.push(`${w.name} wins with three different complete property sets!`);}return s;}
-function current(s:GameState){return s.players[s.currentPlayer];}
-function player(s:GameState,id:string){const p=s.players.find(x=>x.id===id);if(!p)throw new Error('Player not found.');return p;}
-function assertTurn(s:GameState,id:string){if(s.phase!=='playing')throw new Error('Game is not active.');if(current(s).id!==id)throw new Error('It is not your turn.');}
-function assertHasDrawn(s:GameState){if(!s.hasDrawn)throw new Error('Draw before playing cards.');}\nfunction assertPlayAvailable(s:GameState){if(s.playsThisTurn>=3)throw new Error('You have used all three plays this turn.');}
-function consumePlay(s:GameState){s.playsThisTurn++;}
-function take(hand:Card[],id:string){const i=hand.findIndex(c=>c.instanceId===id);if(i<0)throw new Error('Card is not in your hand.');return hand.splice(i,1)[0];}
-function clone<T>(x:T):T{return structuredClone(x);}
-function shuffle<T>(a:T[]){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}}
+export function bankCard(state: GameState, playerId: string, cardId: string): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s); assertPlay(s);
+  const p = current(s); const card = take(p.hand, cardId);
+  if (card.kind === 'wild' && card.value === 0) throw new Error('A multicolour wild property cannot be banked.');
+  if (!['money', 'action', 'rent', 'building', 'wild'].includes(card.kind)) throw new Error('This card cannot be banked.');
+  p.bank.push(card); consumePlay(s); s.log.push(`${p.name} banked ${card.name}.`);
+  return finishIfNeeded(s);
+}
+export function placeProperty(state: GameState, playerId: string, cardId: string, suit?: Suit): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s); assertPlay(s);
+  const p = current(s); const card = take(p.hand, cardId);
+  if (!['property', 'wild'].includes(card.kind)) throw new Error('Only property cards can be placed here.');
+  if (card.kind === 'wild' && !suit) throw new Error('Choose a colour for this wild property.');
+  if (suit && card.suits && !card.suits.includes(suit)) throw new Error('That wild card cannot represent this colour.');
+  if (card.kind === 'property') card.assignedSuit = card.suits?.[0];
+  else card.assignedSuit = suit;
+  p.properties.push(card); consumePlay(s);
+  s.log.push(`${p.name} placed ${card.name}${card.assignedSuit ? ` as ${card.assignedSuit}` : ''}.`);
+  return finishIfNeeded(s);
+}
+export function rearrangeWild(state: GameState, playerId: string, cardId: string, suit: Suit): GameState {
+  const s = clone(state); assertTurn(s, playerId);
+  const card = current(s).properties.find(c => c.instanceId === cardId);
+  if (!card || card.kind !== 'wild') throw new Error('Choose a wild property in your collection.');
+  if (!card.suits?.includes(suit)) throw new Error('That wild card cannot represent this colour.');
+  card.assignedSuit = suit; s.log.push(`${current(s).name} moved a wild property to ${suit}.`);
+  return finishIfNeeded(s);
+}
+export function placeBuilding(state: GameState, playerId: string, cardId: string, suit: Suit): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s); assertPlay(s);
+  const p = current(s); const card = take(p.hand, cardId);
+  if (card.kind !== 'building' || !['house', 'hotel'].includes(card.effect ?? '')) throw new Error('Choose a House or Hotel card.');
+  if (suit === 'Railroad' || suit === 'Utility') throw new Error('Buildings cannot be placed on Railroad or Utility sets.');
+  if (!getCompletedSets(p).includes(suit)) throw new Error('You need a complete property set before adding a building.');
+  const existing = p.properties.filter(c => c.kind === 'building' && c.assignedSuit === suit);
+  if (card.effect === 'house' && existing.some(c => c.effect === 'house' || c.effect === 'hotel')) throw new Error('This set already has a house.');
+  if (card.effect === 'hotel' && !existing.some(c => c.effect === 'house')) throw new Error('A hotel requires a house in that set.');
+  if (card.effect === 'hotel' && existing.some(c => c.effect === 'hotel')) throw new Error('This set already has a hotel.');
+  card.assignedSuit = suit; p.properties.push(card); consumePlay(s);
+  s.log.push(`${p.name} added a ${card.name} to the ${suit} set.`);
+  return s;
+}
+export function playAction(state: GameState, playerId: string, cardId: string, targetId?: string, targetPropertyId?: string): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s); assertPlay(s);
+  const actor = current(s); const card = take(actor.hand, cardId);
+  if (card.kind !== 'action' || !card.effect) throw new Error('Choose an action card.');
+  const effect = card.effect;
+  if (effect === 'just-say-no' || effect === 'double-rent') throw new Error('This card must be used as a reaction or with a rent card.');
+  if (effect === 'pass-go') {
+    s.discard.push(card); drawInto(s, actor, 2); consumePlay(s);
+    s.log.push(`${actor.name} played Pass Go and drew two cards.`);
+    return s;
+  }
+  if (effect === 'deal-breaker' || effect === 'sly-deal' || effect === 'forced-deal' || effect === 'debt-collector' || effect === 'birthday') {
+    const targets = effect === 'birthday' ? s.players.filter(p => p.id !== actor.id).map(p => p.id) : targetId ? [targetId] : [];
+    if (effect !== 'birthday' && (!targetId || targetId === actor.id)) throw new Error('Choose an opponent.');
+    const target = targetId ? player(s, targetId) : undefined;
+    if (target && (effect === 'sly-deal' || effect === 'forced-deal' || effect === 'deal-breaker')) {
+      if (!targetPropertyId) throw new Error('Choose a target property.');
+      const chosen = target.properties.find(c => c.instanceId === targetPropertyId);
+      if (!chosen) throw new Error('Target property not found.');
+      if (effect === 'deal-breaker') {
+        const suit = setForCard(chosen);
+        if (!suit || cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
+        const stolen = target.properties.filter(c => setForCard(c) === suit && (c.kind === 'property' || c.kind === 'wild'));
+        target.properties = target.properties.filter(c => !stolen.includes(c));
+        actor.properties.push(...stolen);
+      } else if (effect === 'sly-deal') {
+        const suit = setForCard(chosen);
+        if (suit && cardsInSet(target, suit).length >= SET_SIZE[suit]) throw new Error('Sly Deal cannot take a card from a complete set.');
+        target.properties = target.properties.filter(c => c.instanceId !== chosen.instanceId); actor.properties.push(chosen);
+      } else {
+        const ownId = arguments[0] && undefined;
+        void ownId;
+        throw new Error('Forced Deal requires the dedicated swap action.');
+      }
+    }
+    s.discard.push(card); consumePlay(s);
+    s.log.push(`${actor.name} played ${card.name}.`);
+    return finishIfNeeded(s);
+  }
+  throw new Error('Unsupported action card.');
+}
+export function forcedDeal(state: GameState, actorId: string, ownPropertyId: string, targetId: string, targetPropertyId: string): GameState {
+  const s = clone(state); assertTurn(s, actorId); assertDrawn(s); assertPlay(s);
+  if (actorId === targetId) throw new Error('Choose another player.');
+  const actor = current(s); const target = player(s, targetId);
+  const own = actor.properties.find(c => c.instanceId === ownPropertyId);
+  const theirs = target.properties.find(c => c.instanceId === targetPropertyId);
+  if (!own || !theirs || !['property', 'wild'].includes(own.kind) || !['property', 'wild'].includes(theirs.kind)) throw new Error('Choose two property cards to swap.');
+  for (const [owner, card] of [[actor, own], [target, theirs]] as [Player, Card][]) {
+    const suit = setForCard(card);
+    if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) throw new Error('Forced Deal cannot take a card from a complete set.');
+  }
+  actor.properties = actor.properties.filter(c => c.instanceId !== ownPropertyId);
+  target.properties = target.properties.filter(c => c.instanceId !== targetPropertyId);
+  actor.properties.push(theirs); target.properties.push(own); consumePlay(s);
+  s.log.push(`${actor.name} swapped a property with ${target.name}.`);
+  return finishIfNeeded(s);
+}
+export function endTurn(state: GameState, playerId: string): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s);
+  const p = current(s);
+  if (p.hand.length > 7) throw new Error(`Discard ${p.hand.length - 7} card(s) before ending your turn.`);
+  s.currentPlayer = (s.currentPlayer + 1) % s.players.length; s.turn += 1;
+  s.playsThisTurn = 0; s.hasDrawn = false; s.log.push(`${p.name} ended their turn.`);
+  return s;
+}
+export function discardCard(state: GameState, playerId: string, cardId: string): GameState {
+  const s = clone(state); assertTurn(s, playerId); assertDrawn(s);
+  const p = current(s);
+  if (p.hand.length <= 7) throw new Error('You only discard at the end of a turn when you have more than seven cards.');
+  const card = take(p.hand, cardId); s.discard.push(card); s.log.push(`${p.name} discarded ${card.name}.`);
+  return s;
+}
+export function payFromBank(state: GameState, payerId: string, recipientId: string, amount: number, cardIds: string[]): GameState {
+  const s = clone(state); const payer = player(s, payerId); const recipient = player(s, recipientId);
+  if (payerId === recipientId) throw new Error('Cannot pay yourself.');
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Payment amount must be positive.');
+  const chosen = cardIds.map(id => payer.bank.find(c => c.instanceId === id)).filter((c): c is Card => Boolean(c));
+  if (new Set(cardIds).size !== cardIds.length || chosen.length !== cardIds.length) throw new Error('Invalid payment selection.');
+  if (chosen.reduce((n, c) => n + c.value, 0) < amount) throw new Error('Selected bank cards do not cover the payment.');
+  payer.bank = payer.bank.filter(c => !cardIds.includes(c.instanceId)); recipient.bank.push(...chosen);
+  s.log.push(`${payer.name} paid ${recipient.name} ${chosen.reduce((n, c) => n + c.value, 0)}M.`);
+  return s;
+}
+export function getCompletedSets(p: Player): Suit[] {
+  return (Object.keys(SET_SIZE) as Suit[]).filter(suit => cardsInSet(p, suit).length >= SET_SIZE[suit]);
+}
+export function winner(state: GameState): Player | undefined {
+  return state.players.find(p => new Set(getCompletedSets(p)).size >= 3);
+}
