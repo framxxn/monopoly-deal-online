@@ -130,4 +130,20 @@ describe('Just Say No against property actions', () => {
     expect(resolved.pending).toBeUndefined();
     expect(resolved.discard.some(c => c.instanceId === sly.instanceId)).toBe(true);
   });
+
+  it('returns a Hotel to the payer Bank if its House is paid away', () => {
+    const game = createGame(['A', 'B']);
+    const actor = game.players[0], payer = game.players[1];
+    const request = { ...byEffect('action', 'debt-collector'), instanceId: 'debt-house' };
+    const house = { ...byEffect('building', 'house'), instanceId: 'paid-house', assignedSuit: 'Brown' as Suit };
+    const hotel = { ...byEffect('building', 'hotel'), instanceId: 'kept-hotel', assignedSuit: 'Brown' as Suit };
+    payer.properties = [
+      property('Brown', 'paid-brown-a'), property('Brown', 'paid-brown-b'), house, hotel,
+    ];
+    game.pending = { type: 'pay', actorId: actor.id, targetIds: [payer.id], card: request, amount: 3 };
+    const next = payPending(game, payer.id, ['paid-house']);
+    expect(next.players[0].bank.some(c => c.instanceId === 'paid-house')).toBe(true);
+    expect(next.players[1].properties.some(c => c.instanceId === 'kept-hotel')).toBe(false);
+    expect(next.players[1].bank.some(c => c.instanceId === 'kept-hotel')).toBe(true);
+  });
 });
