@@ -40,3 +40,36 @@
 .setup{flex-wrap:wrap}
 .setup label{min-width:170px}
 @media(max-width:640px){.online-lobby .room-code{font-size:24px}.setup label{width:100%}.room-roster{width:100%}}
+
+/* Game-night refresh: readable table, tactile card faces, clearer actions */
+:root{--felt:#164d3c;--felt-dark:#0d3329;--gold:#e8c98e;--ink:#18212a}
+body{background:radial-gradient(ellipse at 50% 0%,#244b40 0%,#101a1b 62%);color:#f3f1e9}
+.shell{max-width:1360px;padding:0 28px}
+.top{height:76px}.brandmark{background:linear-gradient(145deg,#d8b879,#9c7844);color:#17241e;border:0;font-weight:700;box-shadow:0 4px 14px #0004}
+.gamehead{padding:26px 0 18px}.gamehead h2{font-size:36px}.table{background:radial-gradient(ellipse at center,#24654d 0%,#174936 56%,#103629 100%);border:8px solid #654b31;outline:1px solid #b99a65;box-shadow:0 20px 60px #0008,inset 0 0 45px #071e17;padding:24px;border-radius:22px}
+.player{background:#122c25d9;border:1px solid #a9c1a044;border-radius:14px}.player.active{border-color:#edce91;box-shadow:0 0 0 2px #edce9133,inset 0 0 22px #d7b66d12}
+.avatar{background:linear-gradient(145deg,#e4c78d,#9d7744);color:#17251f;font-weight:700}
+.zones{border-color:#ffffff22}.zones b{color:#f4e5c5}.zones svg{color:#e7c98e}
+.mini{font-weight:700;border:1px solid #ffffff44}.propertyrow{min-height:32px}
+.piles{gap:100px;padding:28px 0 32px}.back{width:84px;height:116px;border:3px double #e9d4a5;background:repeating-linear-gradient(45deg,#193c4d,#193c4d 6px,#234e60 6px,#234e60 12px);box-shadow:4px 6px 0 #08251c}
+.emptycard{width:84px;height:116px}
+.handarea{border-top:1px solid #ffffff35;padding-top:22px}.handtitle h3{font-size:25px}.handtitle small{color:#f2d59d}
+.hand{gap:12px;padding:8px 5px 20px;scroll-snap-type:x proximity}
+.playing-card{flex:0 0 150px;height:218px;border:2px solid #f7f0dc;border-radius:12px;background:linear-gradient(155deg,#fffdf5,#e9e4d6);color:#17212a;padding:10px 11px;display:flex;align-items:stretch;gap:0;overflow:hidden;box-shadow:0 5px 0 #a59b83,0 10px 18px #0005;scroll-snap-align:center;transition:transform .18s,box-shadow .18s;isolation:isolate}
+.playing-card:before{content:"";position:absolute;inset:5px;border:1px solid #1b293322;border-radius:7px;pointer-events:none;z-index:-1}
+.playing-card:after{content:"";position:absolute;left:0;right:0;top:0;height:15px;background:var(--card-accent,#9b7449);z-index:-1}
+.playing-card:hover{transform:translateY(-9px) rotate(-1deg);box-shadow:0 7px 0 #a59b83,0 18px 26px #0006}
+.playing-card.chosen{transform:translateY(-13px);outline:3px solid #f1d28e;box-shadow:0 0 0 5px #f1d28e33,0 18px 30px #0008}
+.playing-card:disabled{opacity:.68;cursor:not-allowed}
+.playing-card .card-ribbon{margin:7px -2px 0;align-self:stretch;text-align:center;background:var(--card-accent,#9b7449);color:#fff;font:800 8px 'DM Mono';letter-spacing:.13em;padding:5px 3px;border-radius:3px;text-transform:uppercase}
+.playing-card .card-brand{align-self:center;color:#68716f;font:800 8px 'DM Mono';letter-spacing:.28em;margin-top:9px}
+.playing-card strong{font:700 16px/1.13 'DM Sans';text-align:center;align-self:center;margin:8px 0 0;min-height:37px;display:grid;place-items:center;max-width:100%;overflow-wrap:anywhere}
+.playing-card .card-value{align-self:center;margin-top:8px;background:var(--card-accent,#9b7449);color:#fff;border-radius:5px;padding:5px 12px;font:800 14px 'DM Mono';box-shadow:0 2px 0 #0002}
+.playing-card i{font:9px/1.35 'DM Sans';text-align:center;color:#59636a;margin:9px 2px 0;max-height:40px;overflow:hidden}
+.playing-card .card-corner{position:absolute;right:8px;bottom:7px;color:var(--card-accent,#9b7449);font:800 10px 'DM Mono'}
+.playing-card.property{border-top:2px solid #f7f0dc}.playing-card.card-brown{--card-accent:#9b7449}.playing-card.card-light-blue{--card-accent:#62b5d1}.playing-card.card-pink{--card-accent:#d879a5}.playing-card.card-orange{--card-accent:#e68a3e}.playing-card.card-red{--card-accent:#d94f4c}.playing-card.card-yellow{--card-accent:#c9a82d}.playing-card.card-green{--card-accent:#438f5c}.playing-card.card-dark-blue{--card-accent:#3f5eaa}.playing-card.card-railroad{--card-accent:#53616d}.playing-card.card-utility{--card-accent:#60858b}
+.playing-card.card-wild{--card-accent:#7b61b5;background:linear-gradient(145deg,#fffdf5 0%,#e9e1fa 100%)}.playing-card.card-rent{--card-accent:#a94d86}.playing-card.card-money{--card-accent:#a98728;background:linear-gradient(145deg,#fffdf2,#f5edca)}.playing-card.action,.playing-card.building{--card-accent:#bb6847}
+.playbar{background:#11251f;border:1px solid #b99a65;color:#f5ead4;border-radius:12px;padding:14px;gap:10px}.playbar select{min-height:40px;background:#1b332b;border-color:#65816e}.primary{background:linear-gradient(135deg,#f0d69f,#c29a5b);border:0;color:#19231e;box-shadow:0 3px 0 #80613b;font-weight:800}.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}.ghost{background:#1a332a;border-color:#69816f;color:#f4ead5}
+.notice{background:#132d25;border-color:#547a61;color:#f0d7a5}.log{color:#b6c9bb}.log>b{color:#f0d7a5}
+.paymentbar{background:linear-gradient(120deg,#183c30,#10291f);border-color:#d1ae70}.paymentchoices label{background:#ffffff10;border:1px solid #ffffff25;border-radius:8px;padding:9px 11px;color:#f3ecdc}
+@media(max-width:700px){.shell{padding:0 12px}.table{padding:12px;border-width:5px}.playing-card{flex-basis:136px;height:202px}.piles{gap:58px}.topright{gap:8px}.brand small{font-size:7px}}
