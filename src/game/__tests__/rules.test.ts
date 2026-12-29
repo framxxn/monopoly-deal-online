@@ -45,6 +45,7 @@ describe('property and action rules', () => {
     p.hand = createDeck().slice(0, 8);
     const next = discardCard(game, p.id, p.hand[0].instanceId);
     expect(next.players[0].hand).toHaveLength(7);
+    expect(next.deck[0].instanceId).toBe(p.hand[0].instanceId);
   });
 
   it('does not allow a Deal Breaker to steal an incomplete set', () => {
