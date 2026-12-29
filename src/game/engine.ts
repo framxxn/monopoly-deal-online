@@ -125,7 +125,7 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
     return s;
   }
   if (effect === 'deal-breaker' || effect === 'sly-deal' || effect === 'forced-deal' || effect === 'debt-collector' || effect === 'birthday') {
-    const targets = effect === 'birthday' ? s.players.filter(p => p.id !== actor.id).map(p => p.id) : targetId ? [targetId] : [];
+    if (effect === 'birthday' || effect === 'debt-collector') throw new Error('Payment actions are not available until the payment response is resolved.');
     if (effect !== 'birthday' && (!targetId || targetId === actor.id)) throw new Error('Choose an opponent.');
     const target = targetId ? player(s, targetId) : undefined;
     if (target && (effect === 'sly-deal' || effect === 'forced-deal' || effect === 'deal-breaker')) {
@@ -143,8 +143,6 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
         if (suit && cardsInSet(target, suit).length >= SET_SIZE[suit]) throw new Error('Sly Deal cannot take a card from a complete set.');
         target.properties = target.properties.filter(c => c.instanceId !== chosen.instanceId); actor.properties.push(chosen);
       } else {
-        const ownId = arguments[0] && undefined;
-        void ownId;
         throw new Error('Forced Deal requires the dedicated swap action.');
       }
     }
