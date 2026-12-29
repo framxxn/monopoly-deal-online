@@ -12,6 +12,7 @@ export default defineConfig({
     },
     assets: {
       notFoundHandling: 'single-page-application',
+      runWorkerFirst: true,
     },
     exports: {
       GameRoom: exports.durableObject({ storage: 'sqlite' }),
