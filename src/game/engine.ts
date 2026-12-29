@@ -125,42 +125,109 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
   const actor = current(s); const card = take(actor.hand, cardId);
   if (card.kind !== 'action' || !card.effect) throw new Error('Choose an action card.');
   const effect = card.effect;
-  if (effect === 'just-say-no' || effect === 'double-rent') throw new Error('This card must be used as a reaction or with a rent card.');
+  if (effect === 'just-say-no' || effect === 'double-rent') throw new Error('This card must be used as a reaction or with a Rent card.');
   if (effect === 'pass-go') {
     s.discard.push(card); drawInto(s, actor, 2); consumePlay(s);
     s.log.push(`${actor.name} played Pass Go and drew two cards.`);
     return s;
   }
-  if (effect === 'deal-breaker' || effect === 'sly-deal' || effect === 'forced-deal' || effect === 'debt-collector' || effect === 'birthday') {
-    if (effect === 'birthday' || effect === 'debt-collector') throw new Error('Payment actions are not available until the payment response is resolved.');
+  if (effect === 'birthday' || effect === 'debt-collector') {
+    throw new Error('Use the payment-action flow for Birthday and Debt Collector.');
+  }
+  if (effect === 'forced-deal') throw new Error('Use the Forced Deal swap flow.');
+  if (effect === 'deal-breaker' || effect === 'sly-deal') {
     if (!targetId || targetId === actor.id) throw new Error('Choose an opponent.');
-    const target = targetId ? player(s, targetId) : undefined;
-    if (target && (effect === 'sly-deal' || effect === 'forced-deal' || effect === 'deal-breaker')) {
-      if (!targetPropertyId) throw new Error('Choose a target property.');
-      const chosen = target.properties.find(c => c.instanceId === targetPropertyId);
-      if (!chosen) throw new Error('Target property not found.');
-      if (effect === 'deal-breaker') {
-        const suit = setForCard(chosen);
-        if (!suit || cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
-        const stolen = target.properties.filter(c =>
-          (c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit
-          || c.kind === 'building' && c.assignedSuit === suit,
-        );
-        target.properties = target.properties.filter(c => !stolen.includes(c));
-        actor.properties.push(...stolen);
-      } else if (effect === 'sly-deal') {
-        const suit = setForCard(chosen);
-        if (suit && cardsInSet(target, suit).length >= SET_SIZE[suit]) throw new Error('Sly Deal cannot take a card from a complete set.');
-        target.properties = target.properties.filter(c => c.instanceId !== chosen.instanceId); actor.properties.push(chosen);
-      } else {
-        throw new Error('Forced Deal requires the dedicated swap action.');
-      }
+    if (!targetPropertyId) throw new Error('Choose a target property.');
+    const target = player(s, targetId);
+    const chosen = target.properties.find(c => c.instanceId === targetPropertyId);
+    if (!chosen || !['property', 'wild'].includes(chosen.kind)) throw new Error('Target property not found.');
+    const suit = setForCard(chosen);
+    if (effect === 'deal-breaker') {
+      if (!suit || cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
+    } else if (suit && cardsInSet(target, suit).length >= SET_SIZE[suit]) {
+      throw new Error('Sly Deal cannot take a card from a complete set.');
     }
-    s.discard.push(card); consumePlay(s);
-    s.log.push(`${actor.name} played ${card.name}.`);
-    return finishIfNeeded(s);
+    consumePlay(s);
+    s.pending = {
+      type: effect === 'deal-breaker' ? 'deal-breaker' : 'steal',
+      actorId: actor.id,
+      targetIds: [target.id],
+      card,
+      selectedPropertyIds: [targetPropertyId],
+    };
+    s.log.push(`${actor.name} played ${card.name}; ${target.name} may respond.`);
+    return s;
   }
   throw new Error('Unsupported action card.');
+}
+export function startForcedDeal(state: GameState, actorId: string, cardId: string, ownPropertyId: string, targetId: string, targetPropertyId: string): GameState {
+  const s = clone(state); assertTurn(s, actorId); assertDrawn(s); assertPlay(s);
+  if (actorId === targetId) throw new Error('Choose another player.');
+  const actor = current(s); const card = take(actor.hand, cardId);
+  if (card.effect !== 'forced-deal') throw new Error('Choose a Forced Deal card.');
+  const target = player(s, targetId);
+  const own = actor.properties.find(c => c.instanceId === ownPropertyId);
+  const theirs = target.properties.find(c => c.instanceId === targetPropertyId);
+  if (!own || !theirs || !['property', 'wild'].includes(own.kind) || !['property', 'wild'].includes(theirs.kind)) {
+    throw new Error('Choose two property cards to swap.');
+  }
+  for (const [owner, propertyCard] of [[actor, own], [target, theirs]] as [Player, Card][]) {
+    const suit = setForCard(propertyCard);
+    if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) {
+      throw new Error('Forced Deal cannot take a card from a complete set.');
+    }
+  }
+  consumePlay(s);
+  s.pending = {
+    type: 'swap', actorId, targetIds: [targetId], card,
+    selectedPropertyIds: [ownPropertyId, targetPropertyId],
+  };
+  s.log.push(`${actor.name} played Forced Deal; ${target.name} may respond.`);
+  return s;
+}
+export function resolvePendingAction(state: GameState, responderId: string): GameState {
+  const s = clone(state);
+  const pending = s.pending;
+  if (!pending || !['steal', 'deal-breaker', 'swap'].includes(pending.type) || !pending.targetIds.includes(responderId)) {
+    throw new Error('This player has no pending property action to resolve.');
+  }
+  const actor = player(s, pending.actorId);
+  const target = player(s, responderId);
+  const ids = pending.selectedPropertyIds ?? [];
+  if (pending.type === 'swap') {
+    const own = actor.properties.find(c => c.instanceId === ids[0]);
+    const theirs = target.properties.find(c => c.instanceId === ids[1]);
+    if (!own || !theirs) throw new Error('A selected property is no longer available.');
+    for (const [owner, propertyCard] of [[actor, own], [target, theirs]] as [Player, Card][]) {
+      const suit = setForCard(propertyCard);
+      if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) throw new Error('Forced Deal cannot take a card from a complete set.');
+    }
+    actor.properties = actor.properties.filter(c => c.instanceId !== own.instanceId);
+    target.properties = target.properties.filter(c => c.instanceId !== theirs.instanceId);
+    actor.properties.push(theirs); target.properties.push(own);
+  } else {
+    const chosen = target.properties.find(c => c.instanceId === ids[0]);
+    if (!chosen) throw new Error('The selected target property is no longer available.');
+    const suit = setForCard(chosen);
+    if (!suit) throw new Error('The target wild property has no assigned colour.');
+    if (pending.type === 'steal') {
+      if (cardsInSet(target, suit).length >= SET_SIZE[suit]) throw new Error('Sly Deal cannot take a card from a complete set.');
+      target.properties = target.properties.filter(c => c.instanceId !== chosen.instanceId);
+      actor.properties.push(chosen);
+    } else {
+      if (cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
+      const stolen = target.properties.filter(c =>
+        ((c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit)
+        || (c.kind === 'building' && c.assignedSuit === suit),
+      );
+      target.properties = target.properties.filter(c => !stolen.includes(c));
+      actor.properties.push(...stolen);
+    }
+  }
+  s.discard.push(pending.card);
+  s.pending = undefined;
+  s.log.push(`${actor.name} resolved ${pending.card.name} against ${target.name}.`);
+  return finishIfNeeded(s);
 }
 export function forcedDeal(state: GameState, actorId: string, ownPropertyId: string, targetId: string, targetPropertyId: string): GameState {
   const s = clone(state); assertTurn(s, actorId); assertDrawn(s); assertPlay(s);
