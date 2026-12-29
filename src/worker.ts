@@ -38,15 +38,8 @@ export default {
     if (path[0] !== 'api' || path[1] !== 'rooms') {
       const asset = await env.ASSETS.fetch(request);
       const pathname = url.pathname;
-      const contentType = pathname.endsWith('.js')
-        ? 'text/javascript; charset=utf-8'
-        : pathname.endsWith('.css')
-          ? 'text/css; charset=utf-8'
-          : undefined;
-      if (asset.ok && contentType && pathname.startsWith('/assets/')) {
+      if (asset.ok && pathname.startsWith('/assets/')) {
         const headers = new Headers(asset.headers);
-        headers.set('Content-Type', contentType);
-        headers.set('Content-Encoding', 'gzip');
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
         return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
       }
