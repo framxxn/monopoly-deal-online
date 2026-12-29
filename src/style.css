@@ -29,3 +29,14 @@
 .wild-tool{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wild-tool>span{font-size:10px;color:#bcc5ce;margin-right:auto}
 .wild-tool select{background:#202a36;color:#fff;border:1px solid #465365;border-radius:6px;padding:6px;font-size:10px}
+
+.online-lobby{max-width:760px}
+.online-lobby .room-code{margin:20px auto;display:grid;place-items:center;width:max-content;min-width:190px;padding:18px 28px;border:1px solid #b99662;border-radius:12px;background:#172432;color:#eed5aa;font:700 30px 'DM Mono';letter-spacing:.2em}
+.room-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.room-roster{max-width:440px;margin:24px auto;padding:14px 18px;border:1px solid #344150;border-radius:10px;background:#151f2b;text-align:left}
+.room-roster>b{display:block;margin-bottom:10px;color:#c4a36f;font:10px 'DM Mono';letter-spacing:.12em}
+.room-roster>div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #2c3744;color:#e4eaf0;font-size:12px}
+.room-roster small{color:#8aab8d;font:9px 'DM Mono'}
+.setup{flex-wrap:wrap}
+.setup label{min-width:170px}
+@media(max-width:640px){.online-lobby .room-code{font-size:24px}.setup label{width:100%}.room-roster{width:100%}}
