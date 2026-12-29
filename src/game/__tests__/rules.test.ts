@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGame, getCompletedSets, rearrangeWild, placeBuilding, discardCard, playAction, forcedDeal, resolvePendingAction } from '../engine';
+import { createGame, getCompletedSets, rearrangeWild, placeBuilding, placeProperty, discardCard, playAction, forcedDeal, resolvePendingAction } from '../engine';
 import { createDeck } from '../deck';
 
 const card = (kind: string, effect?: string) => createDeck(() => 0.3).find(c => c.kind === kind && (!effect || c.effect === effect))!;
