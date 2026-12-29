@@ -28,7 +28,6 @@ export default function App() {
   const [ownPropertyId, setOwnPropertyId] = useState('');
   const [doubleRentIds, setDoubleRentIds] = useState<string[]>([]);
   const [paymentSelection, setPaymentSelection] = useState<string[]>([]);
-  const [wildMoveSuit, setWildMoveSuit] = useState<Suit>('Brown');
   const comp = useMemo(deckComposition, []);
   const me = game?.players[game.currentPlayer];
   const selectedCard = me?.hand.find(c => c.instanceId === selected);
@@ -154,11 +153,10 @@ export default function App() {
                           <select
                             aria-label={`Move ${c.name} to colour`}
                             value={c.assignedSuit ?? c.suits?.[0] ?? 'Brown'}
-                            onChange={e => setWildMoveSuit(e.target.value as Suit)}
+                            onChange={e => act(() => rearrangeWild(game, p.id, c.instanceId, e.target.value as Suit))}
                           >
                             {SUITS.filter(s => c.suits?.includes(s)).map(s => <option key={s}>{s}</option>)}
                           </select>
-                          <button className="ghost small" onClick={() => act(() => rearrangeWild(game, p.id, c.instanceId, wildMoveSuit))}>Move wild</button>
                         </div>
                       ))}
                     </div>
