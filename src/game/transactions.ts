@@ -28,6 +28,7 @@ const winCheck = (state: GameState) => {
   if (winner) {
     state.phase = 'finished';
     state.winnerId = winner.id;
+    state.pending = undefined;
     state.log.push(`${winner.name} wins with three different complete property sets!`);
   }
   return state;
@@ -157,11 +158,13 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
 
   const selected = new Set(cardIds);
   const propertyCountsBefore = new Map<Suit, number>();
+  const buildingSuits = new Set<Suit>();
   for (const card of cards) {
     if (card.kind === 'property' || card.kind === 'wild') {
       const suit = card.assignedSuit ?? (card.kind === 'property' ? card.suits?.[0] : undefined);
       if (suit) propertyCountsBefore.set(suit, cardsInSet(payer, suit).length);
     }
+    if (card.kind === 'building' && card.assignedSuit) buildingSuits.add(card.assignedSuit);
   }
   payer.bank = payer.bank.filter(c => !selected.has(c.instanceId));
   payer.properties = payer.properties.filter(c => !selected.has(c.instanceId));
@@ -175,11 +178,17 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
   // original owner's Bank, rather than travelling with the transferred property.
   for (const [suit, before] of propertyCountsBefore) {
     const after = cardsInSet(payer, suit).length;
-    if (before >= SET_SIZE[suit] && after < SET_SIZE[suit]) {
-      const improvements = payer.properties.filter(c => c.kind === 'building' && c.assignedSuit === suit);
-      payer.properties = payer.properties.filter(c => !improvements.includes(c));
-      payer.bank.push(...improvements);
-    }
+    if (before >= SET_SIZE[suit] && after < SET_SIZE[suit]) buildingSuits.add(suit);
+  }
+  for (const suit of buildingSuits) {
+    const hasHouse = payer.properties.some(c => c.kind === 'building' && c.effect === 'house' && c.assignedSuit === suit);
+    const invalidImprovements = payer.properties.filter(c =>
+      c.kind === 'building' && c.assignedSuit === suit
+      && (cardsInSet(payer, suit).length < SET_SIZE[suit]
+        || (c.effect === 'hotel' && !hasHouse)),
+    );
+    payer.properties = payer.properties.filter(c => !invalidImprovements.includes(c));
+    payer.bank.push(...invalidImprovements);
   }
 
   const owing = pending.targetIds.filter(id => id !== payerId);
