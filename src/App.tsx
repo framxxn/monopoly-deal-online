@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import {
   createGame, draw, bankCard, placeProperty, endTurn, getCompletedSets,
-  playAction, placeBuilding, discardCard,
+  playAction, placeBuilding, discardCard, forcedDeal,
 } from './game/engine';
 import { calculateRent, payPending, startPaymentAction, startRent } from './game/transactions';
 import { deckComposition } from './game/deck';
@@ -25,6 +25,7 @@ export default function App() {
   const [chosenSuit, setChosenSuit] = useState<Suit>('Brown');
   const [targetId, setTargetId] = useState('');
   const [targetPropertyId, setTargetPropertyId] = useState('');
+  const [ownPropertyId, setOwnPropertyId] = useState('');
   const [doubleRentId, setDoubleRentId] = useState('');
   const [paymentSelection, setPaymentSelection] = useState<string[]>([]);
   const comp = useMemo(deckComposition, []);
@@ -195,11 +196,17 @@ export default function App() {
                     </select>
                   )}
 
-                  {(selectedCard.effect === 'sly-deal' || selectedCard.effect === 'deal-breaker') && (
+                  {(selectedCard.effect === 'sly-deal' || selectedCard.effect === 'deal-breaker' || selectedCard.effect === 'forced-deal') && (
                     <>
                       <select value={targetId || target?.id || ''} onChange={e => { setTargetId(e.target.value); setTargetPropertyId(''); }}>
                         {opponents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                       </select>
+                      {selectedCard.effect === 'forced-deal' && (
+                        <select value={ownPropertyId} onChange={e => setOwnPropertyId(e.target.value)}>
+                          <option value="">Choose your property to swap</option>
+                          {me?.properties.filter(c => c.kind === 'property' || c.kind === 'wild').map(c => <option key={c.instanceId} value={c.instanceId}>{c.name}{c.assignedSuit ? ` · ${c.assignedSuit}` : ''}</option>)}
+                        </select>
+                      )}
                       <select value={targetPropertyId} onChange={e => setTargetPropertyId(e.target.value)}>
                         <option value="">Choose target property</option>
                         {target?.properties.filter(c => c.kind === 'property' || c.kind === 'wild').map(c => (
@@ -257,6 +264,10 @@ export default function App() {
 
                   {(selectedCard.effect === 'sly-deal' || selectedCard.effect === 'deal-breaker') && (
                     <button className="primary small" disabled={!targetPropertyId} onClick={() => act(() => playAction(game, me!.id, selected, target?.id, targetPropertyId))}>Play action</button>
+                  )}
+
+                  {selectedCard.effect === 'forced-deal' && (
+                    <button className="primary small" disabled={!targetPropertyId || !ownPropertyId} onClick={() => act(() => forcedDeal(game, me!.id, ownPropertyId, target?.id ?? '', targetPropertyId))}>Play Forced Deal</button>
                   )}
 
                   {(selectedCard.effect === 'birthday' || selectedCard.effect === 'debt-collector') && (
