@@ -372,9 +372,13 @@ export default function App() {
               </div>
               <div className="hand">
                 {me?.hand.map(c => (
-                  <button key={c.instanceId} disabled={!isMyTurn || !!game.pending || game.phase !== 'playing'} onClick={() => setSelected(selected === c.instanceId ? null : c.instanceId)} className={`playing-card ${c.kind} ${c.kind === 'property' ? `card-${c.suits?.[0]?.toLowerCase().replaceAll(' ', '-')}` : ''} ${selected === c.instanceId ? 'chosen' : ''}`}>
-                    <small>{c.kind === 'property' ? c.suits?.[0] ?? 'PROPERTY' : c.kind.toUpperCase()}</small><strong>{c.name}</strong>
-                    <span>{c.value ? `${c.value}M` : c.suits?.join(' / ') || 'ACTION'}</span><i>{c.text}</i>
+                  <button key={c.instanceId} disabled={!isMyTurn || !!game.pending || game.phase !== 'playing'} onClick={() => setSelected(selected === c.instanceId ? null : c.instanceId)} className={`playing-card ${c.kind} ${c.kind === 'property' ? `card-${c.suits?.[0]?.toLowerCase().replaceAll(' ', '-')}` : ''} ${c.kind === 'wild' ? 'card-wild' : ''} ${c.kind === 'rent' ? 'card-rent' : ''} ${c.kind === 'money' ? 'card-money' : ''} ${selected === c.instanceId ? 'chosen' : ''}`}>
+                    <span className="card-ribbon">{c.kind === 'property' ? c.suits?.[0] : c.kind === 'wild' ? 'WILD PROPERTY' : c.kind === 'money' ? 'MONEY' : c.kind === 'rent' ? 'RENT' : c.kind === 'building' ? 'IMPROVEMENT' : 'ACTION'}</span>
+                    <span className="card-brand">DEAL</span>
+                    <strong>{c.name}</strong>
+                    <span className="card-value">{c.value ? `${c.value}M` : c.suits?.join('  /  ') || 'ACTION'}</span>
+                    <i>{c.text}</i>
+                    <span className="card-corner">{c.value ? `${c.value}M` : '★'}</span>
                   </button>
                 ))}
               </div>
