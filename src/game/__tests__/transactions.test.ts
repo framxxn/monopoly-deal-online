@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../engine';
 import { createDeck } from '../deck';
-import { calculateRent, payPending, startPaymentAction, startRent } from '../transactions';
+import { acceptJustSayNo, calculateRent, payPending, playJustSayNo, startPaymentAction, startRent } from '../transactions';
 import type { Card, Suit } from '../types';
 
 const byEffect = (kind: string, effect?: string) =>
@@ -85,5 +85,34 @@ describe('rent and payment transactions', () => {
     game.pending = { type: 'pay', actorId: actor.id, targetIds: [payer.id], card: byEffect('action', 'birthday'), amount: 2 };
     payer.hand = [{ ...byEffect('money'), instanceId: 'hand-card' }];
     expect(() => payPending(game, payer.id, ['hand-card'])).toThrow(/never your hand/i);
+  });
+});
+
+describe('Just Say No response chains', () => {
+  it('cancels only the responding player’s rent payment', () => {
+    const game = createGame(['A', 'B', 'C']);
+    const [actor, first, second] = game.players;
+    game.pending = { type: 'pay', actorId: actor.id, targetIds: [first.id, second.id], card: byEffect('rent'), amount: 4 };
+    const no = { ...byEffect('action', 'just-say-no'), instanceId: 'no-first' };
+    first.hand = [no];
+    const counter = playJustSayNo(game, first.id, no.instanceId);
+    expect(counter.pending?.type).toBe('counter');
+    const resolved = acceptJustSayNo(counter, actor.id);
+    expect(resolved.pending?.targetIds).toEqual([second.id]);
+  });
+
+  it('allows the action player to counter Just Say No and keep the payment active', () => {
+    const game = createGame(['A', 'B']);
+    const [actor, target] = game.players;
+    game.pending = { type: 'pay', actorId: actor.id, targetIds: [target.id], card: byEffect('action', 'birthday'), amount: 2 };
+    const firstNo = { ...byEffect('action', 'just-say-no'), instanceId: 'no-target' };
+    const secondNo = { ...byEffect('action', 'just-say-no'), instanceId: 'no-actor' };
+    target.hand = [firstNo];
+    actor.hand = [secondNo];
+    const firstCounter = playJustSayNo(game, target.id, firstNo.instanceId);
+    const secondCounter = playJustSayNo(firstCounter, actor.id, secondNo.instanceId);
+    const resolved = acceptJustSayNo(secondCounter, target.id);
+    expect(resolved.pending?.type).toBe('pay');
+    expect(resolved.pending?.targetIds).toEqual([target.id]);
   });
 });
