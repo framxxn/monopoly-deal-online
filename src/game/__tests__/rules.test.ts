@@ -134,4 +134,15 @@ describe('property and action rules', () => {
     expect(next.players[0].properties.some(c => c.instanceId === 'brown-house')).toBe(false);
     expect(next.players[0].bank.some(c => c.instanceId === 'brown-house')).toBe(true);
   });
+
+  it('does not allow two every-colour wilds to complete a property set alone', () => {
+    const game = createGame(['A', 'B']);
+    const owner = game.players[0];
+    const allColours: Suit[] = ['Brown', 'Light Blue', 'Pink', 'Orange', 'Red', 'Yellow', 'Green', 'Dark Blue', 'Railroad', 'Utility'];
+    owner.properties = [
+      { ...card('wild'), instanceId: 'rainbow-one', suits: allColours, assignedSuit: 'Brown' },
+      { ...card('wild'), instanceId: 'rainbow-two', suits: allColours, assignedSuit: 'Brown' },
+    ];
+    expect(getCompletedSets(owner)).not.toContain('Brown');
+  });
 });
