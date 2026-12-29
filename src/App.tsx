@@ -45,6 +45,7 @@ export default function App() {
     : undefined;
   const pendingActionCounterCard = pendingActionTarget?.hand.find(c => c.effect === 'just-say-no');
   const paymentAssets = pendingPayer ? [...pendingPayer.bank, ...pendingPayer.properties].filter(card => card.value > 0) : [];
+  const paymentCounterCard = pendingPayer?.hand.find(c => c.effect === 'just-say-no');
   const rentSuitOptions = selectedCard?.kind === 'rent'
     ? (selectedCard.suits ?? []).filter(s => SUITS.includes(s))
     : [];
@@ -200,6 +201,7 @@ export default function App() {
                   {!paymentAssets.length && <span>No assets available. Confirm to resolve the unpaid amount.</span>}
                 </div>
                 <div className="paymentactions">
+                  {paymentCounterCard && <button className="ghost small" onClick={() => act(() => playJustSayNo(game, pendingPayer.id, paymentCounterCard.instanceId))}>Play Just Say No</button>}
                   <button className="ghost small" onClick={() => setPaymentSelection(paymentAssets.map(c => c.instanceId))}>Select all assets</button>
                   <button className="primary small" onClick={() => act(() => payPending(game, pendingPayer.id, paymentSelection))}>Confirm payment</button>
                 </div>
