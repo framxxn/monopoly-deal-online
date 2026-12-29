@@ -87,6 +87,10 @@ export function placeProperty(state: GameState, playerId: string, cardId: string
   if (suit && card.suits && !card.suits.includes(suit)) throw new Error('That wild card cannot represent this colour.');
   if (card.kind === 'property') card.assignedSuit = card.suits?.[0];
   else card.assignedSuit = suit;
+  const assignedSuit = card.assignedSuit;
+  if (assignedSuit && cardsInSet(p, assignedSuit).length >= SET_SIZE[assignedSuit]) {
+    throw new Error(`The ${assignedSuit} set is already full.`);
+  }
   p.properties.push(card); consumePlay(s);
   s.log.push(`${p.name} placed ${card.name}${card.assignedSuit ? ` as ${card.assignedSuit}` : ''}.`);
   return finishIfNeeded(s);
@@ -96,6 +100,9 @@ export function rearrangeWild(state: GameState, playerId: string, cardId: string
   const card = current(s).properties.find(c => c.instanceId === cardId);
   if (!card || card.kind !== 'wild') throw new Error('Choose a wild property in your collection.');
   if (!card.suits?.includes(suit)) throw new Error('That wild card cannot represent this colour.');
+  if (cardsInSet(current(s), suit).filter(c => c.instanceId !== cardId).length >= SET_SIZE[suit]) {
+    throw new Error(`The ${suit} set is already full.`);
+  }
   card.assignedSuit = suit; s.log.push(`${current(s).name} moved a wild property to ${suit}.`);
   return finishIfNeeded(s);
 }
@@ -135,7 +142,10 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
       if (effect === 'deal-breaker') {
         const suit = setForCard(chosen);
         if (!suit || cardsInSet(target, suit).length < SET_SIZE[suit]) throw new Error('Deal Breaker requires a complete property set.');
-        const stolen = target.properties.filter(c => setForCard(c) === suit && (c.kind === 'property' || c.kind === 'wild'));
+        const stolen = target.properties.filter(c =>
+          (c.kind === 'property' || c.kind === 'wild') && setForCard(c) === suit
+          || c.kind === 'building' && c.assignedSuit === suit,
+        );
         target.properties = target.properties.filter(c => !stolen.includes(c));
         actor.properties.push(...stolen);
       } else if (effect === 'sly-deal') {
