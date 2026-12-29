@@ -35,7 +35,7 @@ describe('rent and payment transactions', () => {
     const actor = game.players[0];
     game.hasDrawn = true;
     actor.properties = [property('Brown', 'brown-1'), property('Brown', 'brown-2')];
-    const rent = byEffect('rent');
+    const rent = { ...createDeck(() => 0.31).find(c => c.kind === 'rent' && c.suits?.length === 2 && c.suits.includes('Brown'))! };
     rent.instanceId = 'rent-hand';
     const double = { ...byEffect('action', 'double-rent'), instanceId: 'double-hand' };
     actor.hand = [rent, double];
