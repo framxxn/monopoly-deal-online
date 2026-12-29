@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import {
   createGame, draw, bankCard, placeProperty, endTurn, getCompletedSets,
-  playAction, placeBuilding, discardCard, forcedDeal,
+  playAction, placeBuilding, discardCard, startForcedDeal, resolvePendingAction,
 } from './game/engine';
 import { acceptJustSayNo, calculateRent, payPending, playJustSayNo, startPaymentAction, startRent } from './game/transactions';
 import { deckComposition } from './game/deck';
@@ -40,6 +40,10 @@ export default function App() {
     ? game.players.find(p => p.id === game.pending!.counterResponseId)
     : undefined;
   const counterCard = counterResponder?.hand.find(c => c.effect === 'just-say-no');
+  const pendingActionTarget = game?.pending && ['steal', 'swap', 'deal-breaker'].includes(game.pending.type)
+    ? game.players.find(p => p.id === game.pending!.targetIds[0])
+    : undefined;
+  const pendingActionCounterCard = pendingActionTarget?.hand.find(c => c.effect === 'just-say-no');
   const paymentAssets = pendingPayer ? [...pendingPayer.bank, ...pendingPayer.properties].filter(card => card.value > 0) : [];
   const rentSuitOptions = selectedCard?.kind === 'rent'
     ? (selectedCard.suits ?? []).filter(s => SUITS.includes(s))
@@ -147,6 +151,19 @@ export default function App() {
               <div className="pile"><div className="back">DEAL<br />TABLE</div><b>DRAW PILE</b><small>{game.deck.length} cards</small></div>
               <div className="pile discard"><div className="emptycard">{game.discard.at(-1)?.name || '—'}</div><b>DISCARD PILE</b><small>{game.discard.length} cards</small></div>
             </div>
+
+            {pendingActionTarget && game.pending && (
+              <section className="playbar paymentbar">
+                <div>
+                  <b>{pendingActionTarget.name}: respond to {game.pending.card.name}</b>
+                  <span>This action affects your properties. Accept it to resolve the action, or use Just Say No to cancel it.</span>
+                </div>
+                <div className="paymentactions">
+                  {pendingActionCounterCard && <button className="primary small" onClick={() => act(() => playJustSayNo(game, pendingActionTarget.id, pendingActionCounterCard.instanceId))}>Play Just Say No</button>}
+                  <button className="ghost small" onClick={() => act(() => resolvePendingAction(game, pendingActionTarget.id))}>Accept and resolve</button>
+                </div>
+              </section>
+            )}
 
             {game.pending?.type === 'counter' && counterResponder && (
               <section className="playbar paymentbar">
@@ -284,7 +301,7 @@ export default function App() {
                   )}
 
                   {selectedCard.effect === 'forced-deal' && (
-                    <button className="primary small" disabled={!targetPropertyId || !ownPropertyId} onClick={() => act(() => forcedDeal(game, me!.id, ownPropertyId, target?.id ?? '', targetPropertyId))}>Play Forced Deal</button>
+                    <button className="primary small" disabled={!targetPropertyId || !ownPropertyId} onClick={() => act(() => startForcedDeal(game, me!.id, selected, ownPropertyId, target?.id ?? '', targetPropertyId))}>Play Forced Deal</button>
                   )}
 
                   {(selectedCard.effect === 'birthday' || selectedCard.effect === 'debt-collector') && (
