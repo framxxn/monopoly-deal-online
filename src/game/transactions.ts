@@ -188,3 +188,64 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
   if (allAssetsValue === 0) s.log.push(`${payer.name} had no assets available to pay.`);
   return winCheck(s);
 }
+
+/** Play Just Say No against the current payment request or the latest counter. */
+export function playJustSayNo(state: GameState, responderId: string, cardId: string): GameState {
+  const s = copy(state);
+  const pending = s.pending;
+  if (!pending) throw new Error('There is no action to counter.');
+  const responder = getPlayer(s, responderId);
+  const card = responder.hand.find(c => c.instanceId === cardId);
+  if (!card || card.effect !== 'just-say-no') throw new Error('Choose a Just Say No card from this player’s hand.');
+
+  if (pending.type === 'pay') {
+    if (!pending.targetIds.includes(responderId)) throw new Error('Only a player affected by this payment action can counter it.');
+    take(responder.hand, cardId);
+    s.discard.push(card);
+    s.pending = {
+      type: 'counter',
+      actorId: pending.actorId,
+      targetIds: [pending.actorId],
+      card,
+      amount: pending.amount,
+      countered: pending,
+      counteredTargetId: responderId,
+      counterResponseId: pending.actorId,
+      counterCount: 1,
+    };
+    s.log.push(`${responder.name} played Just Say No against ${pending.card.name}.`);
+    return s;
+  }
+
+  if (pending.type !== 'counter' || !pending.countered || pending.counterResponseId !== responderId) {
+    throw new Error('It is not this player’s turn to respond to Just Say No.');
+  }
+  take(responder.hand, cardId);
+  s.discard.push(card);
+  const nextCount = (pending.counterCount ?? 1) + 1;
+  const nextResponder = responderId === pending.actorId ? pending.counteredTargetId : pending.actorId;
+  s.pending = { ...pending, card, counterCount: nextCount, counterResponseId: nextResponder };
+  s.log.push(`${responder.name} countered Just Say No.`);
+  return s;
+}
+
+/** Resolve the current Just Say No chain by accepting the latest counter. */
+export function acceptJustSayNo(state: GameState, responderId: string): GameState {
+  const s = copy(state);
+  const pending = s.pending;
+  if (!pending || pending.type !== 'counter' || !pending.countered) {
+    throw new Error('There is no Just Say No response to accept.');
+  }
+  if (pending.counterResponseId !== responderId) throw new Error('It is not this player’s turn to respond.');
+  const original = copy(pending.countered);
+  const canceled = (pending.counterCount ?? 1) % 2 === 1;
+  if (canceled && pending.counteredTargetId) {
+    original.targetIds = original.targetIds.filter(id => id !== pending.counteredTargetId);
+  }
+  s.pending = original.targetIds.length ? original : undefined;
+  const responder = getPlayer(s, responderId);
+  s.log.push(canceled
+    ? `${responder.name} accepted Just Say No; that payment is canceled.`
+    : `${responder.name} accepted the counter; the original action stands.`);
+  return s;
+}
