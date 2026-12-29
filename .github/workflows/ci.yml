@@ -6,6 +6,8 @@ on:
     branches: [main]
 jobs:
   verify:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,3 +25,18 @@ jobs:
           path: .cloudflare/output/v1/workers/default
           include-hidden-files: true
           if-no-files-found: error
+
+      - name: Stage Cloudflare deployment bundle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
+        run: |
+          rm -rf deploy
+          mkdir -p deploy
+          cp -R .cloudflare/output/v1/workers/default/. deploy/
+          rm -f deploy/bundle/*.map
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh Cloudflare deployment bundle [skip ci]"
+            git push
+          fi
