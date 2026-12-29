@@ -293,14 +293,27 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
+  private async updatePresenceAfterSocketEnd(ws: WebSocket): Promise<void> {
+    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
+    const playerId = attachment?.playerId;
+    if (!playerId) return;
+
+    // A reconnect may close the old socket after the new one is already open.
+    // Do not mark the player offline while another authenticated socket is live.
+    const anotherLiveSocket = this.ctx.getWebSockets().some(other => {
+      if (other === ws || other.readyState !== WebSocket.OPEN) return false;
+      const otherAttachment = other.deserializeAttachment() as SocketAttachment | null;
+      return otherAttachment?.playerId === playerId;
+    });
+    if (!anotherLiveSocket) await this.setConnected(playerId, false);
+  }
+
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
     ws.close(code, reason);
-    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
-    if (attachment?.playerId) await this.setConnected(attachment.playerId, false);
+    await this.updatePresenceAfterSocketEnd(ws);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    const attachment = ws.deserializeAttachment() as SocketAttachment | null;
-    if (attachment?.playerId) await this.setConnected(attachment.playerId, false);
+    await this.updatePresenceAfterSocketEnd(ws);
   }
 }
