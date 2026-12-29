@@ -40,7 +40,7 @@ export default function App() {
     ? game.players.find(p => p.id === game.pending!.counterResponseId)
     : undefined;
   const counterCard = counterResponder?.hand.find(c => c.effect === 'just-say-no');
-  const paymentAssets = pendingPayer ? [...pendingPayer.bank, ...pendingPayer.properties] : [];
+  const paymentAssets = pendingPayer ? [...pendingPayer.bank, ...pendingPayer.properties].filter(card => card.value > 0) : [];
   const rentSuitOptions = selectedCard?.kind === 'rent'
     ? (selectedCard.suits ?? []).filter(s => SUITS.includes(s))
     : [];
