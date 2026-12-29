@@ -116,3 +116,18 @@ describe('Just Say No response chains', () => {
     expect(resolved.pending?.targetIds).toEqual([target.id]);
   });
 });
+
+describe('Just Say No against property actions', () => {
+  it('cancels a pending Sly Deal after the target counters it', () => {
+    const game = createGame(['A', 'B']);
+    const [actor, target] = game.players;
+    const sly = { ...byEffect('action', 'sly-deal'), instanceId: 'pending-sly' };
+    game.pending = { type: 'steal', actorId: actor.id, targetIds: [target.id], card: sly, selectedPropertyIds: ['property-id'] };
+    const no = { ...byEffect('action', 'just-say-no'), instanceId: 'target-no' };
+    target.hand = [no];
+    const counter = playJustSayNo(game, target.id, no.instanceId);
+    const resolved = acceptJustSayNo(counter, actor.id);
+    expect(resolved.pending).toBeUndefined();
+    expect(resolved.discard.some(c => c.instanceId === sly.instanceId)).toBe(true);
+  });
+});
