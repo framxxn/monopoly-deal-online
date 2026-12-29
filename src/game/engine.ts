@@ -126,7 +126,7 @@ export function playAction(state: GameState, playerId: string, cardId: string, t
   }
   if (effect === 'deal-breaker' || effect === 'sly-deal' || effect === 'forced-deal' || effect === 'debt-collector' || effect === 'birthday') {
     if (effect === 'birthday' || effect === 'debt-collector') throw new Error('Payment actions are not available until the payment response is resolved.');
-    if (effect !== 'birthday' && (!targetId || targetId === actor.id)) throw new Error('Choose an opponent.');
+    if (!targetId || targetId === actor.id) throw new Error('Choose an opponent.');
     const target = targetId ? player(s, targetId) : undefined;
     if (target && (effect === 'sly-deal' || effect === 'forced-deal' || effect === 'deal-breaker')) {
       if (!targetPropertyId) throw new Error('Choose a target property.');
