@@ -21,7 +21,7 @@ jobs:
           ASSET_DIR=.cloudflare/output/v1/workers/default/assets/assets
           for file in "$ASSET_DIR"/*.js "$ASSET_DIR"/*.css; do
             [ -f "$file" ] || continue
-            gzip -9 -c "$file" | base64 -w0 > "$file.b64"
+            base64 -w0 "$file" > "$file.b64"
           done
       - run: npm test
 
