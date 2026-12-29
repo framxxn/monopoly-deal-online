@@ -277,10 +277,23 @@ export default function App() {
                     <div><small>PROPERTIES</small><b><Layers size={14} />{p.properties.length}</b></div>
                     <div><small>SETS</small><b><Crown size={14} />{getCompletedSets(p).length}/3</b></div>
                   </div>
-                  <div className="propertyrow">
-                    {p.properties.length
-                      ? p.properties.map(c => <span key={c.instanceId} className={`mini ${c.assignedSuit?.toLowerCase().replace(' ', '-') || c.suits?.[0]?.toLowerCase().replace(' ', '-') || 'wild'}`}>{c.name}{c.kind === 'building' ? ` · ${c.assignedSuit ?? ''}` : ''}</span>)
-                      : <span className="empty">No properties yet</span>}
+                  <div className="tableau">
+                    <div className="tableau-zone">
+                      <div className="zone-heading"><span>BANK</span><b>{p.bank.reduce((n, c) => n + c.value, 0)}M</b></div>
+                      <div className="tableau-cards money-cards">
+                        {p.bank.length ? p.bank.map(c => <div key={c.instanceId} className="table-card bank-note"><small>MONEY</small><b>{c.value}M</b><span>{c.name}</span></div>) : <span className="empty">No money banked</span>}
+                      </div>
+                    </div>
+                    <div className="tableau-zone">
+                      <div className="zone-heading"><span>PROPERTIES</span><b>{p.properties.length} cards · {getCompletedSets(p).length}/3 sets</b></div>
+                      <div className="tableau-cards property-cards">
+                        {p.properties.length ? p.properties.map(c => {
+                          const suit = c.assignedSuit ?? c.suits?.[0] ?? 'Wild';
+                          const colour = suit.toLowerCase().replaceAll(' ', '-');
+                          return <div key={c.instanceId} className={`table-card property-note suit-${colour} ${c.kind === 'building' ? 'building-note' : ''}`}><small>{suit.toUpperCase()}</small><b>{c.name}</b><span>{c.kind === 'building' ? 'IMPROVEMENT' : 'PROPERTY'}</span><i>{c.value}M</i></div>;
+                        }) : <span className="empty">No properties placed yet</span>}
+                      </div>
+                    </div>
                   </div>
                   {i === game.currentPlayer && p.id === me?.id && isMyTurn && p.properties.some(c => c.kind === 'wild') && !game.pending && (
                     <div className="wild-tools">
