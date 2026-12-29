@@ -254,7 +254,7 @@ export function forcedDeal(state: GameState, actorId: string, ownPropertyId: str
   if (!own || !theirs || !['property', 'wild'].includes(own.kind) || !['property', 'wild'].includes(theirs.kind)) throw new Error('Choose two property cards to swap.');
   for (const [owner, card] of [[actor, own], [target, theirs]] as [Player, Card][]) {
     const suit = setForCard(card);
-    if (suit && cardsInSet(owner, suit).length >= SET_SIZE[suit]) throw new Error('Forced Deal cannot take a card from a complete set.');
+    if (suit && isCompleteSet(owner, suit)) throw new Error('Forced Deal cannot take a card from a complete set.');
   }
   actor.properties = actor.properties.filter(c => c.instanceId !== ownPropertyId);
   target.properties = target.properties.filter(c => c.instanceId !== targetPropertyId);
