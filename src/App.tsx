@@ -3,7 +3,7 @@ import {
   Crown, Plus, Play, BookOpen, Users, Wifi, ArrowRight, Coins, Layers, ShieldCheck,
 } from 'lucide-react';
 import {
-  createGame, draw, bankCard, placeProperty, endTurn, getCompletedSets,
+  createGame, draw, bankCard, placeProperty, endTurn, getCompletedSets, rearrangeWild,
   playAction, placeBuilding, discardCard, startForcedDeal, resolvePendingAction,
 } from './game/engine';
 import { acceptJustSayNo, calculateRent, payPending, playJustSayNo, startPaymentAction, startRent } from './game/transactions';
@@ -28,6 +28,7 @@ export default function App() {
   const [ownPropertyId, setOwnPropertyId] = useState('');
   const [doubleRentIds, setDoubleRentIds] = useState<string[]>([]);
   const [paymentSelection, setPaymentSelection] = useState<string[]>([]);
+  const [wildMoveSuit, setWildMoveSuit] = useState<Suit>('Brown');
   const comp = useMemo(deckComposition, []);
   const me = game?.players[game.currentPlayer];
   const selectedCard = me?.hand.find(c => c.instanceId === selected);
@@ -144,6 +145,24 @@ export default function App() {
                       ? p.properties.map(c => <span key={c.instanceId} className={`mini ${c.assignedSuit?.toLowerCase().replace(' ', '-') || c.suits?.[0]?.toLowerCase().replace(' ', '-') || 'wild'}`}>{c.name}{c.kind === 'building' ? ` · ${c.assignedSuit ?? ''}` : ''}</span>)
                       : <span className="empty">No properties yet</span>}
                   </div>
+                  {i === game.currentPlayer && p.properties.some(c => c.kind === 'wild') && !game.pending && (
+                    <div className="wild-tools">
+                      <small>MOVE A WILD PROPERTY (FREE ON YOUR TURN)</small>
+                      {p.properties.filter(c => c.kind === 'wild').map(c => (
+                        <div className="wild-tool" key={c.instanceId}>
+                          <span>{c.name} · currently {c.assignedSuit ?? 'unassigned'}</span>
+                          <select
+                            aria-label={`Move ${c.name} to colour`}
+                            value={c.assignedSuit ?? c.suits?.[0] ?? 'Brown'}
+                            onChange={e => setWildMoveSuit(e.target.value as Suit)}
+                          >
+                            {SUITS.filter(s => c.suits?.includes(s)).map(s => <option key={s}>{s}</option>)}
+                          </select>
+                          <button className="ghost small" onClick={() => act(() => rearrangeWild(game, p.id, c.instanceId, wildMoveSuit))}>Move wild</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>
