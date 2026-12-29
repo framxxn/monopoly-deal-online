@@ -6,7 +6,7 @@ import {
   createGame, draw, bankCard, placeProperty, endTurn, getCompletedSets,
   playAction, placeBuilding, discardCard, forcedDeal,
 } from './game/engine';
-import { calculateRent, payPending, startPaymentAction, startRent } from './game/transactions';
+import { acceptJustSayNo, calculateRent, payPending, playJustSayNo, startPaymentAction, startRent } from './game/transactions';
 import { deckComposition } from './game/deck';
 import type { GameState, Suit } from './game/types';
 
@@ -33,9 +33,13 @@ export default function App() {
   const selectedCard = me?.hand.find(c => c.instanceId === selected);
   const opponents = game?.players.filter(p => p.id !== me?.id) ?? [];
   const target = opponents.find(p => p.id === targetId) ?? opponents[0];
-  const pendingPayer = game?.pending?.targetIds.length
+  const pendingPayer = game?.pending?.type === 'pay' && game.pending.targetIds.length
     ? game.players.find(p => p.id === game.pending!.targetIds[0])
     : undefined;
+  const counterResponder = game?.pending?.type === 'counter'
+    ? game.players.find(p => p.id === game.pending!.counterResponseId)
+    : undefined;
+  const counterCard = counterResponder?.hand.find(c => c.effect === 'just-say-no');
   const paymentAssets = pendingPayer ? [...pendingPayer.bank, ...pendingPayer.properties] : [];
   const rentSuitOptions = selectedCard?.kind === 'rent'
     ? (selectedCard.suits ?? []).filter(s => SUITS.includes(s))
@@ -106,7 +110,7 @@ export default function App() {
           <section className="gamehead">
             <div>
               <div className="eyebrow">GAME {game.id.toUpperCase()}</div>
-              <h2>{game.phase === 'finished' ? 'Game complete' : pendingPayer ? `${pendingPayer.name} must pay` : `${me?.name ?? 'Player'}’s turn`}</h2>
+              <h2>{game.phase === 'finished' ? 'Game complete' : pendingPayer ? `${pendingPayer.name} must pay` : counterResponder ? `${counterResponder.name} may respond` : `${me?.name ?? 'Player'}’s turn`}</h2>
               <p>{game.pending ? `Payment due: ${game.pending.amount ?? 0}M · ${game.pending.targetIds.length} player(s) remaining` : `Turn ${game.turn} · ${game.playsThisTurn}/3 plays used`}</p>
             </div>
             <div className="actions">
@@ -143,6 +147,19 @@ export default function App() {
               <div className="pile"><div className="back">DEAL<br />TABLE</div><b>DRAW PILE</b><small>{game.deck.length} cards</small></div>
               <div className="pile discard"><div className="emptycard">{game.discard.at(-1)?.name || '—'}</div><b>DISCARD PILE</b><small>{game.discard.length} cards</small></div>
             </div>
+
+            {game.pending?.type === 'counter' && counterResponder && (
+              <section className="playbar paymentbar">
+                <div>
+                  <b>{counterResponder.name}: Just Say No response</b>
+                  <span>{counterResponder.id === game.pending.actorId ? 'You can counter the latest Just Say No.' : 'You can counter again or accept the cancellation.'} The response chain currently has {game.pending.counterCount ?? 1} card(s).</span>
+                </div>
+                <div className="paymentactions">
+                  {counterCard && <button className="primary small" onClick={() => act(() => playJustSayNo(game, counterResponder.id, counterCard.instanceId))}>Play Just Say No</button>}
+                  <button className="ghost small" onClick={() => act(() => acceptJustSayNo(game, counterResponder.id))}>Accept response</button>
+                </div>
+              </section>
+            )}
 
             {game.pending && pendingPayer && (
               <section className="playbar paymentbar">
