@@ -103,7 +103,15 @@ export function rearrangeWild(state: GameState, playerId: string, cardId: string
   if (cardsInSet(current(s), suit).filter(c => c.instanceId !== cardId).length >= SET_SIZE[suit]) {
     throw new Error(`The ${suit} set is already full.`);
   }
-  card.assignedSuit = suit; s.log.push(`${current(s).name} moved a wild property to ${suit}.`);
+  const oldSuit = card.assignedSuit;
+  card.assignedSuit = suit;
+  if (oldSuit && oldSuit !== suit && cardsInSet(current(s), oldSuit).length < SET_SIZE[oldSuit]) {
+    const improvements = current(s).properties.filter(c => c.kind === 'building' && c.assignedSuit === oldSuit);
+    current(s).properties = current(s).properties.filter(c => !improvements.includes(c));
+    current(s).bank.push(...improvements);
+    if (improvements.length) s.log.push(`The ${oldSuit} set was broken; its improvements moved to the Bank.`);
+  }
+  s.log.push(`${current(s).name} moved a wild property to ${suit}.`);
   return finishIfNeeded(s);
 }
 export function placeBuilding(state: GameState, playerId: string, cardId: string, suit: Suit): GameState {
