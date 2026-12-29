@@ -198,8 +198,8 @@ export function playJustSayNo(state: GameState, responderId: string, cardId: str
   const card = responder.hand.find(c => c.instanceId === cardId);
   if (!card || card.effect !== 'just-say-no') throw new Error('Choose a Just Say No card from this player’s hand.');
 
-  if (pending.type === 'pay') {
-    if (!pending.targetIds.includes(responderId)) throw new Error('Only a player affected by this payment action can counter it.');
+  if (pending.type !== 'counter') {
+    if (!pending.targetIds.includes(responderId)) throw new Error('Only a player affected by this action can counter it.');
     take(responder.hand, cardId);
     s.discard.push(card);
     s.pending = {
@@ -217,7 +217,7 @@ export function playJustSayNo(state: GameState, responderId: string, cardId: str
     return s;
   }
 
-  if (pending.type !== 'counter' || !pending.countered || pending.counterResponseId !== responderId) {
+  if (!pending.countered || pending.counterResponseId !== responderId) {
     throw new Error('It is not this player’s turn to respond to Just Say No.');
   }
   take(responder.hand, cardId);
@@ -241,6 +241,7 @@ export function acceptJustSayNo(state: GameState, responderId: string): GameStat
   const canceled = (pending.counterCount ?? 1) % 2 === 1;
   if (canceled && pending.counteredTargetId) {
     original.targetIds = original.targetIds.filter(id => id !== pending.counteredTargetId);
+    if (original.type !== 'pay') s.discard.push(original.card);
   }
   s.pending = original.targetIds.length ? original : undefined;
   const responder = getPlayer(s, responderId);
