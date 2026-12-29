@@ -304,7 +304,7 @@ export default function App() {
             </div>
 
             <div className="piles">
-              <div className="pile"><div className="back">DEAL<br />TABLE</div><b>DRAW PILE</b><small>{game.deck.length} cards</small></div>
+              <div className="pile"><div className="back">DEAL<br />TABLE</div><b>DRAW PILE</b><small>{game.deckCount ?? game.deck.length} cards</small></div>
               <div className="pile discard"><div className="emptycard">{game.discard.at(-1)?.name || '—'}</div><b>DISCARD PILE</b><small>{game.discard.length} cards</small></div>
             </div>
 
