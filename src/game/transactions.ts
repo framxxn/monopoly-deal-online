@@ -20,9 +20,14 @@ const activePlayer = (state: GameState) => state.players[state.currentPlayer];
 const cardsInSet = (p: Player, suit: Suit) =>
   p.properties.filter(c => (c.kind === 'property' || c.kind === 'wild') &&
     (c.assignedSuit ?? (c.kind === 'property' ? c.suits?.[0] : undefined)) === suit);
+const isEveryColorWild = (card: Card) => card.kind === 'wild' && (card.suits?.length ?? 0) >= 10;
+const isCompleteSet = (p: Player, suit: Suit) => {
+  const cards = cardsInSet(p, suit);
+  return cards.length >= SET_SIZE[suit] && cards.some(card => !isEveryColorWild(card));
+};
 const winCheck = (state: GameState) => {
   const winner = state.players.find(p => {
-    const sets = (Object.keys(SET_SIZE) as Suit[]).filter(s => cardsInSet(p, s).length >= SET_SIZE[s]);
+    const sets = (Object.keys(SET_SIZE) as Suit[]).filter(s => isCompleteSet(p, s));
     return new Set(sets).size >= 3;
   });
   if (winner) {
@@ -58,7 +63,7 @@ export function calculateRent(state: GameState, ownerId: string, suit: Suit): nu
   const count = cardsInSet(owner, suit).length;
   if (!count) return 0;
   const base = RENT_VALUES[suit][Math.min(count, RENT_VALUES[suit].length) - 1];
-  const complete = count >= SET_SIZE[suit];
+  const complete = isCompleteSet(owner, suit);
   const buildings = owner.properties.filter(c => c.kind === 'building' && c.assignedSuit === suit);
   return base + (complete && buildings.some(c => c.effect === 'house') ? 3 : 0)
     + (complete && buildings.some(c => c.effect === 'hotel') ? 4 : 0);
@@ -157,12 +162,12 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
   }
 
   const selected = new Set(cardIds);
-  const propertyCountsBefore = new Map<Suit, number>();
+  const propertyCountsBefore = new Map<Suit, boolean>();
   const buildingSuits = new Set<Suit>();
   for (const card of cards) {
     if (card.kind === 'property' || card.kind === 'wild') {
       const suit = card.assignedSuit ?? (card.kind === 'property' ? card.suits?.[0] : undefined);
-      if (suit) propertyCountsBefore.set(suit, cardsInSet(payer, suit).length);
+      if (suit) propertyCountsBefore.set(suit, isCompleteSet(payer, suit));
     }
     if (card.kind === 'building' && card.assignedSuit) buildingSuits.add(card.assignedSuit);
   }
@@ -176,9 +181,8 @@ export function payPending(state: GameState, payerId: string, cardIds: string[])
 
   // Improvements attached to a set that has been broken become money in the
   // original owner's Bank, rather than travelling with the transferred property.
-  for (const [suit, before] of propertyCountsBefore) {
-    const after = cardsInSet(payer, suit).length;
-    if (before >= SET_SIZE[suit] && after < SET_SIZE[suit]) buildingSuits.add(suit);
+  for (const [suit, wasComplete] of propertyCountsBefore) {
+    if (wasComplete && !isCompleteSet(payer, suit)) buildingSuits.add(suit);
   }
   for (const suit of buildingSuits) {
     const hasHouse = payer.properties.some(c => c.kind === 'building' && c.effect === 'house' && c.assignedSuit === suit);
